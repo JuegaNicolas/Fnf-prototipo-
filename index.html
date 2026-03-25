@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Rhythm Game Ultimate</title>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial;}
+
+body{
+height:100vh;
+display:flex;
+justify-content:center;
+align-items:center;
+background:linear-gradient(135deg,#141e30,#243b55);
+color:white;
+transition:0.5s;
+}
+
+.screen{display:none;text-align:center;}
+.active{display:block;}
+
+h1{
+font-size:50px;
+margin-bottom:20px;
+text-shadow:0 0 20px cyan;
+}
+
+.btn{
+padding:12px 25px;
+margin:10px;
+font-size:18px;
+border:none;
+border-radius:10px;
+cursor:pointer;
+background:linear-gradient(45deg,#00c6ff,#0072ff);
+color:white;
+box-shadow:0 0 10px #00c6ff;
+transition:0.3s;
+}
+
+.btn:hover{
+transform:scale(1.1);
+box-shadow:0 0 20px #00c6ff;
+}
+
+.color-btn{
+width:45px;height:45px;border-radius:50%;
+margin:5px;border:none;cursor:pointer;
+}
+
+canvas{
+background:#111;
+border-radius:10px;
+box-shadow:0 0 20px cyan;
+margin-top:15px;
+}
+
+.info{
+margin-top:10px;
+font-size:18px;
+}
+</style>
+</head>
+
+<body>
+
+<div id="menu" class="screen active">
+<h1>Rhythm Game</h1>
+<button class="btn" onclick="openLevels()">Play</button>
+<button class="btn" onclick="openSettings()">Ajustes</button>
+</div>
+
+<div id="levels" class="screen">
+<h1>Niveles</h1>
+<button class="btn" onclick="startGame(0)">Nivel 1</button>
+<button class="btn" onclick="startGame(1)">Nivel 2</button>
+<button class="btn" onclick="startGame(2)">Nivel 3</button>
+<br>
+<button class="btn" onclick="backMenu()">Volver</button>
+</div>
+
+<div id="settings" class="screen">
+<h1>Ajustes</h1>
+<p>Cambiar fondo:</p>
+
+<button class="color-btn" style="background:#141e30" onclick="setBG('#141e30','#243b55')"></button>
+<button class="color-btn" style="background:#3a1c71" onclick="setBG('#3a1c71','#d76d77')"></button>
+<button class="color-btn" style="background:#134e5e" onclick="setBG('#134e5e','#71b280')"></button>
+<button class="color-btn" style="background:#000000" onclick="setBG('#000000','#434343')"></button>
+<button class="color-btn" style="background:#ff512f" onclick="setBG('#ff512f','#dd2476')"></button>
+
+<br><br>
+<button class="btn" onclick="backMenu()">Volver</button>
+</div>
+
+<div id="game" class="screen">
+<h2>⬅️ ⬇️ ⬆️ ➡️</h2>
+<canvas id="canvas" width="400" height="600"></canvas>
+<div class="info" id="info"></div>
+<button class="btn" onclick="backMenu()">Salir</button>
+</div>
+
+<script>
+const canvas=document.getElementById("canvas");
+const ctx=canvas.getContext("2d");
+
+const lanes=[80,160,240,320];
+const keys=["ArrowLeft","ArrowDown","ArrowUp","ArrowRight"];
+
+let notes=[];
+let score=0;
+let combo=0;
+let speed=3;
+let feedback="";
+let running=false;
+let currentLevel=0;
+
+let misses=0;
+let maxMisses=10;
+
+const levels=[
+{name:"Nivel 1",speed:3,music:"https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"},
+{name:"Nivel 2",speed:4,music:"https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3"},
+{name:"Nivel 3",speed:5,music:"https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3"}
+];
+
+let music=new Audio();
+music.loop=true;
+
+const hit=new Audio("https://www.soundjay.com/buttons/sounds/button-16.mp3");
+const press=new Audio("https://www.soundjay.com/buttons/sounds/button-09.mp3");
+
+function show(id){
+document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+document.getElementById(id).classList.add("active");
+}
+
+function openLevels(){show("levels");}
+function openSettings(){show("settings");}
+
+function backMenu(){
+show("menu");
+running=false;
+music.pause();
+}
+
+function setBG(c1,c2){
+document.body.style.background=`linear-gradient(135deg,${c1},${c2})`;
+}
+
+function startGame(i){
+currentLevel=i;
+
+notes=[];
+score=0;
+combo=0;
+feedback="";
+speed=levels[i].speed;
+misses=0;
+
+music.pause();
+music=new Audio(levels[i].music);
+music.loop=true;
+music.play();
+
+running=true;
+show("game");
+}
+
+setInterval(()=>{
+if(running){
+let lane=Math.floor(Math.random()*4);
+notes.push({x:lanes[lane],y:0,lane,hit:false});
+}
+},700);
+
+document.addEventListener("keydown",(e)=>{
+if(!running)return;
+
+press.currentTime=0;
+press.play();
+
+let i=keys.indexOf(e.key);
+if(i===-1)return;
+
+let best=null;
+let diffMin=999;
+
+notes.forEach(n=>{
+if(!n.hit&&n.lane===i){
+let d=Math.abs(n.y-550);
+if(d<diffMin){diffMin=d;best=n;}
+}
+});
+
+if(best&&diffMin<120){
+let pts=0;
+
+if(diffMin<15){feedback="PERFECT";pts=300;}
+else if(diffMin<35){feedback="GREAT";pts=200;}
+else if(diffMin<70){feedback="GOOD";pts=100;}
+else{feedback="BAD";pts=50;}
+
+score+=pts;
+combo++;
+best.hit=true;
+
+hit.currentTime=0;
+hit.play();
+
+speed=levels[currentLevel].speed+score/1500;
+
+}else{
+feedback="MISS";
+combo=0;
+
+score-=50;
+if(score<0)score=0;
+
+speed-=0.5;
+if(speed<2)speed=2;
+
+misses++;
+}
+});
+
+function drawArrow(x,y,d){
+ctx.fillStyle="cyan";
+ctx.beginPath();
+
+if(d===0){ctx.moveTo(x-15,y);ctx.lineTo(x+10,y-15);ctx.lineTo(x+10,y+15);}
+if(d===1){ctx.moveTo(x,y+15);ctx.lineTo(x-15,y-10);ctx.lineTo(x+15,y-10);}
+if(d===2){ctx.moveTo(x,y-15);ctx.lineTo(x-15,y+10);ctx.lineTo(x+15,y+10);}
+if(d===3){ctx.moveTo(x+15,y);ctx.lineTo(x-10,y-15);ctx.lineTo(x-10,y+15);}
+
+ctx.closePath();
+ctx.fill();
+}
+
+function loop(){
+ctx.clearRect(0,0,400,600);
+
+if(running){
+
+lanes.forEach((x,i)=>{
+ctx.fillStyle="#222";
+ctx.fillRect(x-20,0,40,600);
+drawArrow(x,550,i);
+});
+
+notes.forEach(n=>{
+n.y+=speed;
+
+if(!n.hit && n.y>600){
+n.hit=true;
+
+feedback="MISS";
+combo=0;
+
+score-=50;
+if(score<0)score=0;
+
+speed-=0.5;
+if(speed<2)speed=2;
+
+misses++;
+}
+
+if(!n.hit) drawArrow(n.x,n.y,n.lane);
+});
+
+if(misses>=maxMisses){
+running=false;
+music.pause();
+feedback="GAME OVER";
+}
+
+document.getElementById("info").innerText=
+levels[currentLevel].name+
+" | Score: "+score+
+" | Combo: "+combo+
+" | Fallos: "+misses+"/"+maxMisses+
+" | "+feedback;
+}
+
+requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+
+</body>
+</html>
